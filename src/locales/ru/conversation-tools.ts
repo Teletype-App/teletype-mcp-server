@@ -43,7 +43,7 @@ export const conversationMessages = {
   "conversation.findConversations.whenPresentingConversationsUserShow":
     "ОБЯЗАТЕЛЬНО при выводе пользователю каждый диалог должен содержать кликабельную ссылку из поля link_to_dialog. Формат markdown: `- [Имя клиента, канал, превью](link_to_dialog), дата`. Не выводи технические dialog_id/appeal_id/client_id пользователю, они нужны только для следующих вызовов инструментов.",
   "conversation.findConversations.thereAreNoDialogsMatching":
-    "Нет диалогов, соответствующих фильтру. Попробуйте status='all' или ослабьте фильтры.",
+    "На этой странице подходящих диалогов нет. Попробуйте status='all' или ослабьте фильтры.",
   "conversation.findConversations.useDialogIdReadConversation":
     "Используйте dialog_id для read_conversation_thread, send_reply_to_client или resolve_conversation.",
   "conversation.lookupClientProfile.clientParameterIsRequired": "Параметр 'client' обязателен.",
@@ -149,7 +149,6 @@ ${json}
     "Теги не добавлены: клиент диалога не определён.",
   "conversation.resolveConversation.categoryNotFound": ({ category }: { category: MessageValue }) =>
     `Категория '${category}' не найдена.`,
-  "conversation.resolveConversation.autoAssigned": "назначен автоматически",
   "conversation.resolveConversation.listCategoriesBeforeRetry":
     "Изменений нет. Перед повторным вызовом получите названия через list_workspace_metadata(resource='categories').",
   "conversation.resolveConversation.failedSetCategory": ({ msg }: { msg: MessageValue }) =>
@@ -175,7 +174,7 @@ ${json}
   "conversation.findConversations.tagsExcludedNoMatch": ({ value1 }: { value1: MessageValue }) =>
     `Теги не найдены и исключены из фильтра: ${value1}. Результаты отфильтрованы только по остальным тегам. Точный список тегов: list_workspace_metadata(resource='tags').`,
   "conversation.findConversations.morePagesRepeatCall": ({ page }: { page: MessageValue }) =>
-    `Под фильтры подходит больше диалогов. Вызовите find_conversations снова с page=${page}, чтобы получить следующую порцию.`,
+    `Есть ещё страницы для проверки. Вызовите find_conversations снова с page=${page}, чтобы получить следующую порцию.`,
   "conversation.readConversationThread.readOnlyBlocksMarkSeen":
     "Сервер работает в режиме только для чтения, поэтому mark_seen=true не применён.",
   "conversation.readConversationThread.restartWithoutReadOnly":

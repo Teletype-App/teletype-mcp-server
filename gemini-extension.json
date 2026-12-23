@@ -1,6 +1,6 @@
 {
   "name": "teletype",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Teletype customer support: triage conversations, read customer history, draft replies, and hand over shifts.",
   "mcpServers": {
     "teletype": {

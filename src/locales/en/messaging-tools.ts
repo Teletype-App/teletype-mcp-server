@@ -45,9 +45,8 @@ export const messagingMessages = {
   "messaging.manageSentMessage.messageIdHint":
     "Take message_id from the message_ids field of send_reply_to_client or the message_id field of a message in read_conversation_thread.",
   "messaging.manageSentMessage.actionParameterIsRequiredUpdate":
-    "The action parameter is required ('update', 'delete', 'resend').",
-  "messaging.manageSentMessage.actionHint":
-    "Pass action as 'update', 'delete' or 'resend', for example action: 'resend'.",
+    "The action parameter is required ('update', 'delete').",
+  "messaging.manageSentMessage.actionHint": "Pass action as 'update' or 'delete'.",
   "messaging.manageSentMessage.updateActionYouMustSpecify":
     "For the 'update' action, you must specify new text in the text parameter.",
   "messaging.manageSentMessage.updateTextHint":
@@ -56,8 +55,8 @@ export const messagingMessages = {
     "The message has been successfully edited.",
   "messaging.manageSentMessage.messageWasSuccessfullyDeleted":
     "The message was successfully deleted.",
-  "messaging.manageSentMessage.messageResendingHasBeenInitiated":
-    "Message resending has been initiated.",
+  "messaging.sendReplyToClient.complexTemplateUnsupported":
+    "The Public API cannot send an album or slideshow by template. Choose a text template.",
   "messaging.error": "error",
   "messaging.manageSentMessage.errorPerformingActionMessage": ({
     action,

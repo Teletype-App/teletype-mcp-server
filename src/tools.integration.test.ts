@@ -479,7 +479,7 @@ describe("Teletype tools against the Public API contract", () => {
     ]);
   });
 
-  it("auto-assigns conversation operator when requested", async () => {
+  it("reports automatic assignment as queued", async () => {
     const result = await callTool("resolve_conversation", {
       dialog_id: "dialog-open",
       assign_operator: "auto",
@@ -489,7 +489,7 @@ describe("Teletype tools against the Public API contract", () => {
     expect(result).toMatchObject({
       dialog_id: "dialog-open",
       applied: {
-        operator: "auto-assigned",
+        operator_assignment_queued: true,
         closed: false,
       },
       partial_errors: [],
@@ -558,7 +558,7 @@ describe("Teletype tools against the Public API contract", () => {
     });
   });
 
-  it("manages sent messages: update, delete, and resend", async () => {
+  it("allows message edits and deletes but rejects unsupported resend", async () => {
     const updateResult = await callTool("manage_sent_message", {
       action: "update",
       message_id: "message-operator",
@@ -572,17 +572,16 @@ describe("Teletype tools against the Public API contract", () => {
     });
     expect(fakeApi.state.updatedMessages["message-operator"]).toBe("Исправленный текст сообщения");
 
-    const resendResult = await callTool("manage_sent_message", {
-      action: "resend",
-      message_id: "message-operator",
-      confirm: true,
+    const resendResult = await callMcp("tools/call", {
+      name: "manage_sent_message",
+      arguments: {
+        action: "resend",
+        message_id: "message-operator",
+        confirm: true,
+      },
     });
-    expect(resendResult).toMatchObject({
-      message_id: "message-operator",
-      action: "resend",
-      status: "resent",
-    });
-    expect(fakeApi.state.resentMessages).toContain("message-operator");
+    expect(resendResult.isError).toBe(true);
+    expect(fakeApi.state.calls.some((c) => c.path.includes("/message/resend"))).toBe(false);
 
     const deleteResult = await callTool("manage_sent_message", {
       action: "delete",
@@ -798,12 +797,15 @@ describe("Teletype tools against the Public API contract", () => {
         expect.objectContaining({
           id: "session-hist-1",
           operator: "Борис",
+          category_id: "category-resolved",
+          created_at: "2026-09-18T08:00:00+00:00",
+          closed_at: "2026-09-18T09:00:00+00:00",
           status: "closed",
           rate: 5,
         }),
       ],
       session_details: expect.objectContaining({
-        id: "session-hist-1",
+        sessionId: "session-hist-1",
         rate: 5,
       }) as unknown,
       group_clients: [
@@ -942,7 +944,7 @@ describe("Teletype tools against the Public API contract", () => {
           name: "configure_project_webhook",
           arguments: {
             webhook_url: "https://example.com/api/webhook",
-            active_events: ["new message", "close dialog"],
+            active_events: ["new message", "close dialog", "batch message deleted"],
           },
         }),
       );
@@ -951,17 +953,17 @@ describe("Teletype tools against the Public API contract", () => {
     // Successful update
     const updateResult = await callTool("configure_project_webhook", {
       webhook_url: "https://example.com/api/webhook",
-      active_events: ["new message", "close dialog"],
+      active_events: ["new message", "close dialog", "batch message deleted"],
       confirm: true,
     });
     expect(updateResult).toMatchObject({
       success: true,
       webhook_url: "https://example.com/api/webhook",
-      active_events: ["new message", "close dialog"],
+      active_events: ["new message", "close dialog", "batch message deleted"],
     });
     expect(fakeApi.state.updatedPublicApi).toContainEqual({
       webhookUrl: "https://example.com/api/webhook",
-      activeWebhooks: ["new message", "close dialog"],
+      activeWebhooks: ["new message", "close dialog", "batch message deleted"],
     });
   });
 
@@ -1329,6 +1331,124 @@ describe("Teletype tools against the Public API contract", () => {
     const result = mcpResult(response.body);
     expect(result.isError).toBe(true);
   });
+
+  it("does not skip conversations between pages", async () => {
+    const pages = [];
+    for (const page of [1, 2, 3, 4]) {
+      const result = await callTool("find_conversations", { status: "all", limit: 1, page });
+      pages.push(...(result.dialogs as { dialog_id: string }[]));
+      expect(result.has_more).toBe(page < 4);
+    }
+    expect(pages.map((d) => d.dialog_id)).toEqual([
+      "dialog-open",
+      "dialog-ivan-second",
+      "dialog-closed",
+      "dialog-whatsapp",
+    ]);
+  });
+
+  it("reads group access settings, nullable fields, channel capabilities and template parts", async () => {
+    const result = await callTool("list_workspace_metadata", { group_id: "group-sales" });
+    expect(result.group).toMatchObject({
+      tag_ids: ["tag-vip"],
+      directory_ids: ["dir-support"],
+      appeal_category_ids: ["category-support"],
+    });
+    expect(result.channels).toContainEqual(
+      expect.objectContaining({
+        supports_complex_messages: true,
+        supports_slideshow_messages: false,
+      }),
+    );
+    expect(result.tags).toContainEqual(expect.objectContaining({ sort_order: 2 }));
+    expect(result.templates).toContainEqual(
+      expect.objectContaining({ content: 20, content_name: "complex", parts_count: 1 }),
+    );
+    expect(result.categories).toContainEqual({ id: "category-support", name: "Поддержка" });
+  });
+
+  it("never silently sends only the text of an album", async () => {
+    for (const dry_run of [true, false]) {
+      const result = await callMcp("tools/call", {
+        name: "send_reply_to_client",
+        arguments: {
+          recipient_dialog_id: "dialog-open",
+          template_name: "Альбом",
+          confirm: true,
+          dry_run,
+        },
+      });
+      expect(result.isError).toBe(true);
+    }
+    expect(fakeApi.state.sentMessages).toHaveLength(0);
+  });
+
+  it("does not retry a GET that marks the thread as seen", async () => {
+    fakeApi.failNext("/dialog/seen/dialog-open", 500);
+    const result = await callTool("read_conversation_thread", {
+      dialog_id: "dialog-open",
+      mark_seen: true,
+      confirm: true,
+    });
+    expect(result.marked_seen).toBe(false);
+    expect(
+      fakeApi.state.calls.filter((call) => call.path.endsWith("/dialog/seen/dialog-open")),
+    ).toEqual([expect.objectContaining({ method: "GET" })]);
+  });
+
+  it("keeps pagination available when local filtering empties the page", async () => {
+    const args = { status: "all", category: "Решено", limit: 1 };
+    expect(await callTool("find_conversations", args)).toMatchObject({
+      dialogs: [],
+      has_more: true,
+      search_truncated: true,
+    });
+    expect(await callTool("find_conversations", { ...args, page: 2 })).toMatchObject({
+      dialogs: [{ dialog_id: "dialog-ivan-second" }],
+    });
+  });
+
+  it("keeps a stable page size for the final partial message page", async () => {
+    for (let i = 0; i < 150; i++)
+      fakeApi.state.sentMessages.push({ dialogId: "dialog-open", text: "test" });
+    const result = await callTool("read_conversation_thread", {
+      dialog_id: "dialog-open",
+      messages_limit: 125,
+    });
+    const messages = result.messages as { message_id: string }[];
+    expect(messages).toHaveLength(125);
+    expect(new Set(messages.map((m) => m.message_id)).size).toBe(125);
+  });
+
+  it("reports unsuccessful mark_seen without losing the thread", async () => {
+    fakeApi.returnFalseNext("/dialog/seen/dialog-open");
+    const result = await callTool("read_conversation_thread", {
+      dialog_id: "dialog-open",
+      mark_seen: true,
+      confirm: true,
+    });
+    expect(result).toMatchObject({ marked_seen: false, notices: [expect.any(String)] });
+    expect(result.messages).toBeDefined();
+  });
+
+  it.each(["close", "auto-assign-operator"])(
+    "does not report %s as applied on false",
+    async (action) => {
+      fakeApi.returnFalseNext(`/dialog/${action}/dialog-open`);
+      const result = await callMcp("tools/call", {
+        name: "resolve_conversation",
+        arguments: {
+          dialog_id: "dialog-open",
+          confirm: true,
+          ...(action === "close" ? { close: true } : { assign_operator: "auto", close: false }),
+        },
+      });
+      expect(result.isError).toBe(true);
+      const applied = record(record(result.structuredContent).applied);
+      expect(applied.closed).not.toBe(true);
+      expect(applied.operator_assignment_queued).not.toBe(true);
+    },
+  );
 
   it("exposes has_more and next_page_hint on find_conversations", async () => {
     const single = await callTool("find_conversations", { status: "all", limit: 1 });

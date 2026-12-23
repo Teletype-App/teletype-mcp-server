@@ -1,7 +1,7 @@
 import { t, parseLocale } from "./i18n.js";
 import { inspectToolPolicy, policyAllows, TOOLSETS } from "./tool-policy.js";
 import { TOOL_CATALOG } from "./tool-catalog.js";
-import { teletypeRequest } from "./teletype-api.js";
+import { teletypeAction, teletypeRequest } from "./teletype-api.js";
 import {
   loadChannels,
   loadTags,
@@ -57,6 +57,8 @@ export async function listWorkspaceMetadata(
       name: c.name,
       type: c.channelType || c.type,
       active: isChannelActive(c),
+      supports_complex_messages: c.supportsComplexMessages,
+      supports_slideshow_messages: c.supportsSlideshowMessages,
     }));
   }
 
@@ -66,6 +68,7 @@ export async function listWorkspaceMetadata(
       id: x.id,
       name: x.tag,
       color: x.color,
+      sort_order: x.sortOrder,
     }));
   }
 
@@ -95,6 +98,9 @@ export async function listWorkspaceMetadata(
         directory: t.directory,
         for_channel: t.forChannel ?? undefined,
         type: t.typeName,
+        content: t.content,
+        content_name: t.contentName,
+        parts_count: t.complex?.parts.length ?? 0,
         preview: (t.message || t.text || "").slice(0, 80),
       }));
     } catch (error) {
@@ -165,6 +171,13 @@ export async function listWorkspaceMetadata(
         color: grp.color,
         operator_ids: grp.operatorIds ?? [],
         supervisor_ids: grp.supervisorIds ?? [],
+        directory_ids: grp.directoryIds,
+        tag_ids: grp.tagIds,
+        tags_access_mode: grp.tagsAccessMode,
+        tags_access_mode_name: grp.tagsAccessModeName,
+        appeal_category_ids: grp.appealCategoryIds,
+        appeal_categories_access_mode: grp.appealCategoriesAccessMode,
+        appeal_categories_access_mode_name: grp.appealCategoriesAccessModeName,
         channels: grp.channels ?? [],
       };
     } catch (error) {
@@ -438,7 +451,7 @@ export async function manageOperatorGroup(
         );
       }
       const endpoint = action === "add_member" ? "add-member" : "remove-member";
-      await teletypeRequest(`/group/${endpoint}/${encodeURIComponent(groupId)}`, {
+      await teletypeAction(`/group/${endpoint}/${encodeURIComponent(groupId)}`, {
         method: "POST",
         body: { operatorId: resolvedOp.operator.id },
         bodyType: "form",
@@ -473,7 +486,7 @@ export async function manageOperatorGroup(
         );
       }
       const endpoint = action === "add_channel" ? "add-channel" : "remove-channel";
-      await teletypeRequest(`/group/${endpoint}/${encodeURIComponent(groupId)}`, {
+      await teletypeAction(`/group/${endpoint}/${encodeURIComponent(groupId)}`, {
         method: "POST",
         body: { channelId: resolvedCh.channel.id },
         bodyType: "form",
@@ -507,7 +520,7 @@ export async function manageOperatorGroup(
         );
       }
       const isSupervisor = args.is_supervisor !== false ? 1 : 0;
-      await teletypeRequest(`/group/set-supervisor/${encodeURIComponent(groupId)}`, {
+      await teletypeAction(`/group/set-supervisor/${encodeURIComponent(groupId)}`, {
         method: "POST",
         body: { operatorId: resolvedOp.operator.id, isSupervisor },
         bodyType: "form",
@@ -540,7 +553,7 @@ export async function manageOperatorGroup(
         );
       }
       const canViewOtherDialogs = args.can_view_other_dialogs !== false ? 1 : 0;
-      await teletypeRequest(`/group/set-channel-visibility/${encodeURIComponent(groupId)}`, {
+      await teletypeAction(`/group/set-channel-visibility/${encodeURIComponent(groupId)}`, {
         method: "POST",
         body: { channelId: resolvedCh.channel.id, canViewOtherDialogs },
         bodyType: "form",
@@ -581,7 +594,7 @@ export async function configureProjectWebhook(
     "active_webhooks[]": activeEvents,
   };
 
-  await teletypeRequest("/project/update-public-api", {
+  await teletypeAction("/project/update-public-api", {
     method: "POST",
     body,
     bodyType: "form",

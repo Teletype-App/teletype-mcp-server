@@ -66,7 +66,7 @@ Every tool publishes an `outputSchema`. The short `content` text gives the main 
 
 ### `find_conversations`: Find conversations
 
-Find conversations by status, channel, channel type, client, tags, operator, category, or text query. Each result includes a `link_to_dialog` to show as a clickable Markdown link. Pagination goes through `page`/`limit`. The response reports `has_more` and a `next_page_hint`.
+Find conversations by status, channel, channel type, client, tags, operator, category, or text query. Each result includes a `link_to_dialog` to show as a clickable Markdown link. Pagination goes through `page`/`limit`. Local filters may leave an API page empty. Follow `next_page_hint` while `has_more` is true and keep the same `limit`.
 
 | Parameter | Description |
 | --- | --- |
@@ -111,7 +111,7 @@ Read messages in chronological order with authors, attachments, replies, deliver
 | `messages_limit` | Recent messages to return (default 50, allowed 1 to 200). |
 | `mark_seen` | Mark the conversation as read in the Teletype panel. Requires `confirm: true`. In read-only mode the read succeeds but the mark is declined with a notice. |
 | `confirm` | Confirms `mark_seen`. |
-| `include_sessions` | Session history: dates, operators, statuses, categories. |
+| `include_sessions` | Session dates, statuses, category IDs and the current conversation operator. |
 | `session_id` | Extended details for one session. |
 | `include_group_clients` | Group chat participants (default false). |
 | `response_format` | `concise` (default) keeps the text short, `detailed` adds per-item fields to the text. `structuredContent` always carries all fields. |
@@ -134,7 +134,7 @@ Close a conversation or hand it to an operator. Default closes the dialog. `clos
 | Parameter | Description |
 | --- | --- |
 | `dialog_id` | Conversation ID. |
-| `assign_operator` | Operator ID/name/email or `auto` for automatic distribution. |
+| `assign_operator` | Operator ID/name/email or `auto` to queue assignment. Check the conversation for the resulting operator. |
 | `close` | Close after other actions (default true). |
 | `category` | Optional exact category name. |
 | `add_tags` | Client tags to add when closing. |
@@ -155,7 +155,7 @@ Reply to an existing conversation, start a new one through a channel (optionally
 | `recipient_dialog_id` | Existing conversation to reply to. Overrides client/channel. |
 | `client` / `channel` | For a new conversation: recipient and sending channel. |
 | `text` | Message text, optional when `template_name` is used. |
-| `template_name` / `template_variables` | Project template and its `{"name": "Ivan"}` substitutions. |
+| `template_name` / `template_variables` | Text template only. Albums and slideshows are rejected. Use `{"name": "Ivan"}` substitutions. |
 | `attachment_url` | Public URL Teletype downloads and sends. |
 | `attachment_path` | Local absolute path. Trusted stdio mode only, needs `ENABLE_LOCAL_UPLOADS`. |
 | `reply_to_message_id` | Quoted message. |
@@ -192,12 +192,12 @@ Send a WABA-approved template in an existing Edna WhatsApp conversation outside 
 
 ### `manage_sent_message`: Manage sent message
 
-Edit, delete, or resend an operator message.
+Edit or delete an operator message.
 
 | Parameter    | Description                                                |
 | ------------ | ---------------------------------------------------------- |
 | `message_id` | From `send_reply_to_client` or `read_conversation_thread`. |
-| `action`     | `update` / `delete` / `resend`.                            |
+| `action`     | `update` / `delete`.                                       |
 | `text`       | New text, required for `update`.                           |
 | `confirm`    | Required.                                                  |
 
@@ -231,6 +231,8 @@ List channels, tags, categories, quick-reply templates, template folders, operat
 | `group_id` | Group ID or name for `/group/view/:groupId` details. |
 | `channel_type` / `only_active` | Channel filters. |
 
+See `structuredContent` for tag order, channel support for albums and slideshows, and template content types and part counts. Pass `group_id` for directory, tag and category access settings.
+
 ### `get_project_status`: Project status
 
 Project health in one call: balance and billing, operator availability, Public API status, channel activity, webhook errors, plus derived warnings.
@@ -259,11 +261,11 @@ Add or remove group members, link or unlink channels, assign supervisors, and co
 
 Set the project's Public API webhook URL and its active event list.
 
-| Parameter       | Description                                               |
-| --------------- | --------------------------------------------------------- |
-| `webhook_url`   | Receiver URL. An empty string removes it.                 |
-| `active_events` | Events to activate. A missing or empty list disables all. |
-| `confirm`       | Required.                                                 |
+| Parameter | Description |
+| --- | --- |
+| `webhook_url` | Receiver URL. An empty string removes it. |
+| `active_events` | Events to activate, including `batch message deleted`. A missing or empty list disables all. |
+| `confirm` | Required. |
 
 ---
 

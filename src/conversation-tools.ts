@@ -1,6 +1,6 @@
 import { t as translate } from "./i18n.js";
 import { loadToolPolicy as resolveToolPolicy } from "./tool-policy.js";
-import { TeletypeApiError, teletypeRequest } from "./teletype-api.js";
+import { TeletypeApiError, teletypeAction, teletypeRequest } from "./teletype-api.js";
 import type { ToolArgs } from "./tool-catalog.js";
 import {
   decodeClientDetails,
@@ -156,7 +156,7 @@ export async function findConversations(args: ToolArgs<"find_conversations">): P
   const resolved: Record<string, unknown> = {};
 
   const query: Record<string, string | number | boolean | string[] | undefined | null> = {
-    pageSize: Math.min(limit * 2, 100),
+    pageSize: limit,
   };
   if (status === "unanswered") {
     query.status = "open";
@@ -208,21 +208,16 @@ export async function findConversations(args: ToolArgs<"find_conversations">): P
     client || operator || category || status === "unanswered" || textQuery,
   );
   const requestedPage = typeof args.page === "number" && args.page > 0 ? Math.floor(args.page) : 1;
-  const maxPages = needsLocalFiltering ? requestedPage + 4 : requestedPage;
-  let dialogs: DialogItem[] = [];
-  let totalUnanswered: number | undefined;
-  let searchTruncated = false;
-  for (let page = requestedPage; page <= maxPages; page += 1) {
-    const data = await teletypeRequest<DialogListResponse>("/dialogs", {
-      query: { ...query, page },
-      decode: decodeDialogPage,
-    });
-    const pageItems = data?.items ?? [];
-    dialogs.push(...pageItems);
-    totalUnanswered ??= data?.totalUnanswered;
-    if (pageItems.length < Number(query.pageSize)) break;
-    searchTruncated = page === maxPages;
-  }
+  const data = await teletypeRequest<DialogListResponse>("/dialogs", {
+    query: { ...query, page: requestedPage },
+    decode: decodeDialogPage,
+  });
+  // Apply local filters only after establishing the next API page.
+  let dialogs =
+    data.currentPage !== undefined && data.currentPage !== requestedPage ? [] : data.items;
+  const hasMore =
+    data.totalPages !== undefined ? requestedPage < data.totalPages : dialogs.length === limit;
+  const searchTruncated = needsLocalFiltering && hasMore;
 
   if (client) {
     const r = await resolveClient({ client });
@@ -287,7 +282,7 @@ export async function findConversations(args: ToolArgs<"find_conversations">): P
   const [channels, projectDomain] = await Promise.all([loadChannels(), loadProjectDomain()]);
   const channelById = new Map(channels.map((c) => [c.id, c]));
 
-  const projected = dialogs.slice(0, limit).map((d) => {
+  const projected = dialogs.map((d) => {
     const channelId = d.channel?.id || d.channelId;
     const ch = channelId ? (channelById.get(channelId) ?? d.channel) : undefined;
     const appealId = getAppealId(d);
@@ -312,11 +307,9 @@ export async function findConversations(args: ToolArgs<"find_conversations">): P
     };
   });
 
-  const hasMore = dialogs.length > projected.length;
-
   return jsonResult({
     total_returned: projected.length,
-    total_unanswered_in_project: totalUnanswered ?? null,
+    total_unanswered_in_project: data.totalUnanswered ?? null,
     search_truncated: searchTruncated,
     has_more: hasMore,
     next_page_hint: hasMore
@@ -542,18 +535,15 @@ export async function readConversationThread(
   });
   const messagesP = (async (): Promise<MessageListResponse> => {
     const items: MessageItem[] = [];
-    const pages = Math.ceil(messages_limit / 100);
+    const pageSize = Math.min(100, messages_limit);
+    const pages = Math.ceil(messages_limit / pageSize);
     for (let page = 1; page <= pages; page += 1) {
       const data = await teletypeRequest<MessageListResponse>("/messages", {
-        query: { dialogId: did, page, pageSize: Math.min(100, messages_limit - items.length) },
+        query: { dialogId: did, page, pageSize },
         decode: decodeMessagePage,
       });
       items.push(...(data?.items ?? []));
-      if (
-        !data?.items?.length ||
-        data.items.length < Math.min(100, messages_limit - items.length + data.items.length)
-      )
-        break;
+      if (!data?.items?.length || data.items.length < pageSize) break;
     }
     return { items: items.slice(0, messages_limit) };
   })();
@@ -572,7 +562,7 @@ export async function readConversationThread(
     .slice()
     .reverse()
     .map((m) => ({
-      link_to_message: buildMessageUrl(projectDomain, appealId, m.position),
+      link_to_message: buildMessageUrl(projectDomain, m.sessionId ?? appealId, m.position),
       author: m.isItClient === false || m.operator?.id || m.operatorId ? "operator" : "client",
       text: m.text || "",
       created_at: apiDate(m.createdAt) || m.created_at,
@@ -597,10 +587,10 @@ export async function readConversationThread(
       threadNotices.push(translate("conversation.readConversationThread.readOnlyBlocksMarkSeen"));
     } else {
       try {
-        await teletypeRequest(`/dialog/seen/${encodeURIComponent(did)}`, { method: "POST" });
+        await teletypeAction(`/dialog/seen/${encodeURIComponent(did)}`, { method: "GET" });
         markedSeen = true;
-      } catch {
-        // non-blocking for read
+      } catch (error) {
+        threadNotices.push(errorMessage(error));
       }
     }
   }
@@ -615,17 +605,18 @@ export async function readConversationThread(
       const sessionsRes = await teletypeRequest(`/dialog/sessions/${encodeURIComponent(did)}`, {
         decode: decodeDialogSessions,
       });
-      sessions = (sessionsRes?.items ?? []).map((s) => ({
-        id: s.id,
+      sessions = sessionsRes.items.map((s) => ({
+        id: s.sessionId,
         operator: s.operator?.name || s.operator?.id,
-        status: s.statusName === "close" || s.status === 20 ? "closed" : s.statusName || "open",
-        created_at: s.createdAt,
-        closed_at: s.status === 20 || s.statusName === "close" ? s.updatedAt : undefined,
-        category: s.appealCategory?.name,
+        status: s.isOpen ? "open" : "closed",
+        created_at: apiDate(s.openedAt),
+        closed_at: apiDate(s.closedAt),
+        category_id: s.categoryId,
+        channel_id: s.channelId,
         rate: s.rate,
       }));
-    } catch {
-      sessions = [];
+    } catch (error) {
+      threadNotices.push(errorMessage(error));
     }
   }
 
@@ -637,7 +628,8 @@ export async function readConversationThread(
         { decode: decodeSessionDetails },
       );
       session_details = sessionRes;
-    } catch {
+    } catch (error) {
+      threadNotices.push(errorMessage(error));
       session_details = null;
     }
   }
@@ -754,7 +746,7 @@ export async function readClientHistory(
         .slice()
         .reverse()
         .map((m) => ({
-          link_to_message: buildMessageUrl(projectDomain, appealId, m.position),
+          link_to_message: buildMessageUrl(projectDomain, m.sessionId ?? appealId, m.position),
           author: m.isItClient === false || m.operator?.id || m.operatorId ? "operator" : "client",
           text: m.text || "",
           created_at: apiDate(m.createdAt) || m.created_at,
@@ -830,7 +822,7 @@ export async function resolveConversation(
 
   if (mark_unanswered) {
     try {
-      await teletypeRequest(`/dialog/unanswered/${encodeURIComponent(dialog_id)}`, {
+      await teletypeAction(`/dialog/unanswered/${encodeURIComponent(dialog_id)}`, {
         method: "POST",
       });
       applied.marked_unanswered = true;
@@ -855,7 +847,7 @@ export async function resolveConversation(
 
   if (mark_answered) {
     try {
-      await teletypeRequest(`/dialog/answered/${encodeURIComponent(dialog_id)}`, {
+      await teletypeAction(`/dialog/answered/${encodeURIComponent(dialog_id)}`, {
         method: "POST",
       });
       applied.marked_answered = true;
@@ -873,10 +865,10 @@ export async function resolveConversation(
     const trimmed = assign_operator.trim();
     if (trimmed.toLowerCase() === "auto") {
       try {
-        await teletypeRequest(`/dialog/auto-assign-operator/${encodeURIComponent(dialog_id)}`, {
+        await teletypeAction(`/dialog/auto-assign-operator/${encodeURIComponent(dialog_id)}`, {
           method: "POST",
         });
-        applied.operator = translate("conversation.resolveConversation.autoAssigned");
+        applied.operator_assignment_queued = true;
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : translate("conversation.error");
         errors.push(
@@ -902,7 +894,7 @@ export async function resolveConversation(
         }
       } else {
         try {
-          await teletypeRequest(`/dialog/set-operator/${encodeURIComponent(dialog_id)}`, {
+          await teletypeAction(`/dialog/set-operator/${encodeURIComponent(dialog_id)}`, {
             method: "POST",
             body: { operator_id: opRes.operator.id },
           });
@@ -942,7 +934,7 @@ export async function resolveConversation(
 
   if (category && categoryId) {
     try {
-      await teletypeRequest(`/dialog/set-category/${encodeURIComponent(dialog_id)}`, {
+      await teletypeAction(`/dialog/set-category/${encodeURIComponent(dialog_id)}`, {
         method: "POST",
         body: { category_appointed_id: categoryId },
       });
@@ -977,7 +969,7 @@ export async function resolveConversation(
     }
     const tagResults = await Promise.allSettled(
       t.resolved.map((tagId) =>
-        teletypeRequest(`/client/add-tag/${encodeURIComponent(clientId)}`, {
+        teletypeAction(`/client/add-tag/${encodeURIComponent(clientId)}`, {
           method: "POST",
           body: { tag_id: tagId },
         }),
@@ -1000,7 +992,7 @@ export async function resolveConversation(
 
   if (should_close) {
     try {
-      await teletypeRequest(`/dialog/close/${encodeURIComponent(dialog_id)}`, { method: "POST" });
+      await teletypeAction(`/dialog/close/${encodeURIComponent(dialog_id)}`, { method: "POST" });
       applied.closed = true;
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : translate("conversation.error");

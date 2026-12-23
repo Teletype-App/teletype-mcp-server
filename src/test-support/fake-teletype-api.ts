@@ -26,7 +26,6 @@ export interface FakeTeletypeState {
   updatedClients: Record<string, Record<string, string>>;
   updatedMessages: Record<string, string>;
   deletedMessages: string[];
-  resentMessages: string[];
   whatsappTemplatesSent: {
     channelId: string;
     dialogId: string;
@@ -57,6 +56,7 @@ export interface FakeTeletypeState {
 export interface FakeTeletypeApi {
   baseUrl: string;
   state: FakeTeletypeState;
+  returnFalseNext(path: string): void;
   failNext(path: string, status?: number): void;
   reset(): void;
   close(): Promise<void>;
@@ -92,7 +92,14 @@ const clients = [
 ];
 
 const channels = [
-  { id: "channel-telegram", name: "Telegram Support", type: "telegram", active: true },
+  {
+    id: "channel-telegram",
+    name: "Telegram Support",
+    type: "telegram",
+    active: true,
+    supportsComplexMessages: true,
+    supportsSlideshowMessages: false,
+  },
   { id: "channel-email", name: "Old Email", type: "email", active: false },
   { id: "channel-whatsapp", name: "WhatsApp Sales", type: "whatsapp_edna", active: true },
 ];
@@ -237,6 +244,7 @@ const wabaTemplateIds = new Set(["tpl-welcome"]);
 
 export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
   const app = express();
+  const falseResponses = new Set<string>();
   const failures = new Map<string, number>();
   const state: FakeTeletypeState = {
     calls: [],
@@ -256,7 +264,6 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
     updatedClients: {},
     updatedMessages: {},
     deletedMessages: [],
-    resentMessages: [],
     whatsappTemplatesSent: [],
     deletedNotes: [],
     createdDialogs: [],
@@ -300,6 +307,10 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
       body: req.body as unknown,
       token: req.header("X-Auth-Token"),
     });
+    if (falseResponses.delete(req.path)) {
+      res.json({ success: true, data: false, errors: [], errorsType: null });
+      return;
+    }
     const status = failures.get(req.path);
     if (status) {
       failures.delete(req.path);
@@ -322,14 +333,14 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
 
   router.get("/tag/list", (_req, res) => {
     ok(res, [
-      { id: "tag-vip", tag: "VIP", color: "#ffd700" },
+      { id: "tag-vip", tag: "VIP", sortOrder: 2, color: "#ffd700" },
       { id: "tag-refund", tag: "Возврат", color: "#ff0000" },
     ]);
   });
   router.get("/appeal-categories/list", (_req, res) => {
     ok(res, [
-      { id: "category-support", name: "Поддержка" },
-      { id: "category-resolved", name: "Решено" },
+      { id: "category-support", category: "Поддержка" },
+      { id: "category-resolved", category: "Решено" },
     ]);
   });
   router.get("/channels", (req, res) => {
@@ -367,7 +378,39 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
     ok(res, {
       directories: [],
       withoutDirectories: {
-        templates: [{ id: "template-delivery", name: "Доставка", text: "Здравствуйте, {{name}}!" }],
+        templates: [
+          {
+            id: "template-delivery",
+            key: "Доставка",
+            message: "Здравствуйте, {{name}}!",
+            content: 10,
+            contentName: "simple",
+          },
+          {
+            id: "template-album",
+            key: "Альбом",
+            message: "Описание",
+            content: 20,
+            contentName: "complex",
+            complex: {
+              parts: [
+                {
+                  id: "part1",
+                  caption: null,
+                  attachment: {
+                    id: "a",
+                    name: "photo.jpg",
+                    type: "image",
+                    url: "https://example.test/photo.jpg",
+                    previewUrl: null,
+                    canTranscribe: false,
+                    size: null,
+                  },
+                },
+              ],
+            },
+          },
+        ],
       },
     });
   });
@@ -575,7 +618,7 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
     ok(res, { id: req.params.clientId, ...body });
   });
 
-  router.post("/dialog/seen/:dialogId", (req, res) => {
+  router.get("/dialog/seen/:dialogId", (req, res) => {
     state.seenDialogs.push(req.params.dialogId);
     ok(res, true);
   });
@@ -588,11 +631,6 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
     state.deletedMessages.push(req.params.messageId);
     ok(res, true);
   });
-  router.post("/message/resend/:messageId", (req, res) => {
-    state.resentMessages.push(req.params.messageId);
-    ok(res, { result: true });
-  });
-
   router.get("/groups", (_req, res) => {
     ok(res, [
       { id: "group-support", name: "Первая линия", operators: [{ id: "operator-anna" }] },
@@ -614,8 +652,12 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
       {
         id: "group-sales",
         name: "Отдел продаж",
-        description: "Менеджеры продаж",
-        color: "#3366FF",
+        description: null,
+        color: null,
+        directoryIds: ["dir-support"],
+        tagsAccessMode: 10,
+        tagIds: ["tag-vip"],
+        appealCategoryIds: ["category-support"],
         operatorIds: ["operator-boris"],
         supervisorIds: [],
         channels: [],
@@ -725,13 +767,13 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
     ok(res, {
       items: [
         {
-          id: "session-hist-1",
-          status: 20,
-          statusName: "close",
-          createdAt: date("2026-09-18T08:00:00+00:00").date,
-          updatedAt: date("2026-09-18T09:00:00+00:00").date,
+          sessionId: "session-hist-1",
+          isOpen: false,
+          openedAt: date("2026-09-18T08:00:00+00:00"),
+          closedAt: date("2026-09-18T09:00:00+00:00"),
           operator: { id: "operator-boris", name: "Борис" },
-          appealCategory: { id: "category-resolved", name: "Решено" },
+          categoryId: "category-resolved",
+          channelId: "channel-telegram",
           rate: 5,
         },
       ],
@@ -740,12 +782,11 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
 
   router.get("/session/view/:sessionId", (req, res) => {
     ok(res, {
-      id: req.params.sessionId,
-      status: 20,
-      statusName: "close",
+      sessionId: req.params.sessionId,
+      isOpen: false,
       rate: 5,
-      openedAt: "2026-09-18T08:00:00+00:00",
-      closedAt: "2026-09-18T09:00:00+00:00",
+      openedAt: date("2026-09-18T08:00:00+00:00"),
+      closedAt: date("2026-09-18T09:00:00+00:00"),
       operator: { id: "operator-boris", name: "Борис" },
     });
   });
@@ -770,11 +811,15 @@ export async function startFakeTeletypeApi(): Promise<FakeTeletypeApi> {
   return {
     baseUrl: `http://127.0.0.1:${address.port}/public/api/v1`,
     state,
+    returnFalseNext(path) {
+      falseResponses.add(`/public/api/v1${path}`);
+    },
     failNext(path, status = 500) {
       failures.set(`/public/api/v1${path}`, status);
     },
     reset() {
       Object.assign(state, structuredClone(initialState));
+      falseResponses.clear();
       failures.clear();
     },
     close: () =>

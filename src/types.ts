@@ -8,6 +8,7 @@ export interface ApiDate {
 export interface Tag {
   id: string;
   tag: string;
+  sortOrder?: number | null;
   color?: string;
   description?: string;
 }
@@ -16,6 +17,8 @@ export interface ChannelItem {
   id: string;
   name?: string;
   channelType?: string;
+  supportsComplexMessages?: boolean;
+  supportsSlideshowMessages?: boolean;
   type?: string;
   /** The channel list exposes activity through this field, not `status`. */
   active?: boolean;
@@ -24,6 +27,7 @@ export interface ChannelItem {
 }
 
 export interface CategoryItem {
+  category?: string;
   id: string;
   name?: string;
   title?: string;
@@ -116,6 +120,8 @@ export interface ClientListResponse {
 export interface DialogListResponse {
   items: DialogItem[];
   totalUnanswered?: number;
+  totalPages?: number;
+  currentPage?: number;
 }
 
 export interface MessageListResponse {

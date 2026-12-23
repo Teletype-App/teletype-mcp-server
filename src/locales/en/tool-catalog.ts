@@ -8,7 +8,7 @@ export const toolCatalogMessages = {
   "toolCatalog.listClients.limit.description": "Clients per page, 1 to 100. Default: 20.",
   "toolCatalog.findMessages.title": "Find messages",
   "toolCatalog.findMessages.description":
-    "List project messages, optionally filtered by conversation, client ID, channel, or message text. The query parameter searches message text, not message IDs. To edit, delete, or resend a known message_id, use manage_sent_message directly. Text matching runs only on the returned API page because the Public API has no full-text filter. Continue through pages while has_more is true before concluding that an older message is absent. Use this instead of find_conversations for text in historical messages.",
+    "List project messages, optionally filtered by conversation, client ID, channel, or message text. The query parameter searches message text, not message IDs. To edit or delete a known message_id, use manage_sent_message directly. Text matching runs only on the returned API page because the Public API has no full-text filter. Continue through pages while has_more is true before concluding that an older message is absent. Use this instead of find_conversations for text in historical messages.",
   "toolCatalog.findMessages.query.description":
     "Case-insensitive substring in message text on this page only. Empty results do not mean no match exists on later pages.",
   "toolCatalog.findMessages.dialogId.description":
@@ -55,7 +55,7 @@ export const toolCatalogMessages = {
   "toolCatalog.findConversations.channelType.description":
     "Channel type for filtering (for example: telegram, whatsapp_teletype, email, vk, viber, instagram_direct_business, etc.).",
   "toolCatalog.findConversations.page.description":
-    "Results page number (default 1). Pages beyond the last one return an empty list.",
+    "API page number (default 1). Local filters can leave a page empty. Follow next_page_hint while has_more is true and keep the same limit.",
   "toolCatalog.findConversations.responseFormat.description":
     "'concise' (default) keeps the text output short. 'detailed' adds per-item fields to the text output (ids, statuses, timestamps, full message texts). structuredContent always contains every field regardless of this parameter.",
   "toolCatalog.lookupClientProfile.description":
@@ -81,7 +81,7 @@ export const toolCatalogMessages = {
   "toolCatalog.readConversationThread.confirm.description":
     "Required only with mark_seen: true. Without it a mark_seen request is rejected and nothing is read. Without mark_seen the call only reads and leaves the unread state untouched.",
   "toolCatalog.readConversationThread.includeSessions.description":
-    "Include the conversation's session history (dates, operators, statuses, and categories). Default: false.",
+    "Include session dates, statuses, category IDs and the current conversation operator. Default is false.",
   "toolCatalog.readConversationThread.sessionId.description":
     "ID of a specific session to obtain extended information about it.",
   "toolCatalog.readConversationThread.includeGroupClients.description":
@@ -110,7 +110,7 @@ export const toolCatalogMessages = {
   "toolCatalog.sendReplyToClient.text.description":
     "Message text. Optional if template_name is used.",
   "toolCatalog.sendReplyToClient.templateName.description":
-    "The name of the template from the project library. List - list_workspace_metadata with resource='templates'.",
+    "Use a text template. Albums and slideshows cannot be sent by template. List - list_workspace_metadata with resource='templates'.",
   "toolCatalog.sendReplyToClient.templateVariables.description":
     "Substitutions for the template: {'name': 'Ivan', 'order_id': '1234'}. In the template, variables are designated {{name}}.",
   "toolCatalog.sendReplyToClient.attachmentUrl.description":
@@ -158,7 +158,7 @@ export const toolCatalogMessages = {
   "toolCatalog.resolveConversation.dialogId.description":
     "Conversation ID. Use a known ID directly. Look it up only if the ID is missing.",
   "toolCatalog.resolveConversation.assignOperator.description":
-    "Assign an operator to the conversation (ID, name, email of the operator, or 'auto' for automatic distribution).",
+    "Assign an operator to the conversation (ID, name, email of the operator, or 'auto' to queue assignment). Check the conversation to confirm assignment.",
   "toolCatalog.resolveConversation.close.description":
     "Close the dialog after completing other actions (true by default). Specify false if you only want to assign an operator, set a category or tags, leaving the dialog open.",
   "toolCatalog.resolveConversation.finalNote.description":
@@ -191,11 +191,11 @@ export const toolCatalogMessages = {
   "toolCatalog.getProjectStatus.operatorDetails.description":
     "If true, an expanded list of operators is returned to team. Default is false.",
   "toolCatalog.manageSentMessage.description":
-    "Manage a sent message in Teletype by its message_id: edit the text, delete it, or resend after failure. If the user supplied message_id, use it directly rather than searching message text. Otherwise take it from the send result's message_ids or read_conversation_thread. Requires an explicit confirm: true.",
+    "Manage a sent message in Teletype by its message_id: edit its text or delete it. If the user supplied message_id, use it directly rather than searching message text. Otherwise take it from the send result's message_ids or read_conversation_thread. Requires an explicit confirm: true.",
   "toolCatalog.manageSentMessage.messageId.description":
     "Message ID obtained from send_reply_to_client or read_conversation_thread.",
   "toolCatalog.manageSentMessage.action.description":
-    "Action: 'update' (edit text), 'delete' (delete), 'resend' (resend).",
+    "Action: 'update' (edit text), 'delete' (delete).",
   "toolCatalog.manageSentMessage.text.description":
     "New message text (required for action='update').",
   "toolCatalog.manageSentMessage.confirm.description": "Confirms the requested message operation.",
@@ -238,7 +238,7 @@ export const toolCatalogMessages = {
   "toolCatalog.configureProjectWebhook.webhookUrl.description":
     "URL that receives webhooks. An empty string removes the current URL.",
   "toolCatalog.configureProjectWebhook.activeEvents.description":
-    "List of events to activate. A missing or empty list disables all events.",
+    "Events to activate. Message deletion and batch deletion may share one setting. A missing or empty list disables all events.",
   "toolCatalog.configureProjectWebhook.confirm.description":
     "Explicit confirmation of changing the project webhook settings.",
   "toolCatalog.findConversations.title": "Find conversations",

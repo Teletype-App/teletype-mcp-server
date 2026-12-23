@@ -692,7 +692,7 @@ export const TOOL_CATALOG = [
         },
         action: {
           type: "string",
-          enum: ["update", "delete", "resend"],
+          enum: ["update", "delete"],
           description: t("toolCatalog.manageSentMessage.action.description"),
         },
         text: {
@@ -900,6 +900,7 @@ export const TOOL_CATALOG = [
               "success send",
               "message status change",
               "message deleted",
+              "batch message deleted",
               "new note",
               "new dialog",
               "open dialog",

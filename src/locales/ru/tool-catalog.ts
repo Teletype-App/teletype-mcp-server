@@ -9,7 +9,7 @@ export const toolCatalogMessages = {
     "Клиентов на странице: от 1 до 100. По умолчанию 20.",
   "toolCatalog.findMessages.title": "Поиск сообщений",
   "toolCatalog.findMessages.description":
-    "Получить сообщения проекта с фильтрами по диалогу, ID клиента, каналу или тексту сообщения. Параметр query ищет текст, а не ID сообщения. Для редактирования, удаления или повторной отправки по известному message_id сразу используйте manage_sent_message. Поиск текста проверяет только возвращённую страницу API, потому что в Public API нет полнотекстового фильтра. Пока has_more=true, проверьте следующие страницы прежде чем считать, что старого сообщения нет. Для поиска по истории используйте этот инструмент, а не find_conversations.",
+    "Получить сообщения проекта с фильтрами по диалогу, ID клиента, каналу или тексту сообщения. Параметр query ищет текст, а не ID сообщения. Для редактирования или удаления по известному message_id сразу используйте manage_sent_message. Поиск текста проверяет только возвращённую страницу API, потому что в Public API нет полнотекстового фильтра. Пока has_more=true, проверьте следующие страницы прежде чем считать, что старого сообщения нет. Для поиска по истории используйте этот инструмент, а не find_conversations.",
   "toolCatalog.findMessages.query.description":
     "Регистронезависимый поиск подстроки в сообщениях этой страницы. Пустой ответ не исключает совпадения на следующих страницах.",
   "toolCatalog.findMessages.dialogId.description":
@@ -58,7 +58,7 @@ export const toolCatalogMessages = {
   "toolCatalog.findConversations.channelType.description":
     "Тип канала для фильтрации (например: telegram, whatsapp_teletype, email, vk, viber, instagram_direct_business и др.).",
   "toolCatalog.findConversations.page.description":
-    "Номер страницы результатов (по умолчанию 1). Страницы без результатов возвращают пустой список.",
+    "Страница API (по умолчанию 1). После фильтрации она может оказаться пустой. Пока has_more=true, следуйте next_page_hint с тем же limit.",
   "toolCatalog.findConversations.responseFormat.description":
     "'concise' (по умолчанию) дает краткий текст. 'detailed' добавляет в текст поля каждого элемента (id, статусы, время, полные тексты сообщений). structuredContent всегда содержит все поля независимо от этого параметра.",
   "toolCatalog.lookupClientProfile.description":
@@ -84,7 +84,7 @@ export const toolCatalogMessages = {
   "toolCatalog.readConversationThread.confirm.description":
     "Нужен только вместе с mark_seen: true. Без него запрос mark_seen отклоняется и диалог не читается. Без mark_seen вызов только читает диалог и не меняет статус непрочитанного.",
   "toolCatalog.readConversationThread.includeSessions.description":
-    "Если true, возвращает историю обращений (сессий) диалога (даты, операторы, статусы, категории). По умолчанию false.",
+    "Если true, возвращает даты обращений, статусы, ID категорий и текущего оператора диалога. По умолчанию false.",
   "toolCatalog.readConversationThread.sessionId.description":
     "ID конкретной сессии для получения расширенной информации о ней.",
   "toolCatalog.readConversationThread.includeGroupClients.description":
@@ -113,7 +113,7 @@ export const toolCatalogMessages = {
   "toolCatalog.sendReplyToClient.text.description":
     "Текст сообщения. Опционально, если используется template_name.",
   "toolCatalog.sendReplyToClient.templateName.description":
-    "Имя шаблона из библиотеки проекта. Список: list_workspace_metadata с resource='templates'.",
+    "Имя текстового шаблона. Альбомы и слайд-шоу отправить по шаблону нельзя. Список: list_workspace_metadata с resource='templates'.",
   "toolCatalog.sendReplyToClient.templateVariables.description":
     "Подстановки для шаблона: {'name': 'Иван', 'order_id': '1234'}. В шаблоне переменные обозначаются {{name}}.",
   "toolCatalog.sendReplyToClient.attachmentUrl.description":
@@ -160,7 +160,7 @@ export const toolCatalogMessages = {
   "toolCatalog.resolveConversation.dialogId.description":
     "ID диалога. Известный ID передайте напрямую. Ищите его, только если ID нет.",
   "toolCatalog.resolveConversation.assignOperator.description":
-    "Назначить оператора на диалог (ID, имя, email оператора, или 'auto' для автораспределения).",
+    "Назначить оператора на диалог (ID, имя, email оператора или 'auto' для постановки в очередь). Назначение проверьте в диалоге.",
   "toolCatalog.resolveConversation.close.description":
     "Закрыть диалог после выполнения остальных действий (по умолчанию true). Укажите false, если хотите только назначить оператора, установить категорию или теги, оставив диалог открытым.",
   "toolCatalog.resolveConversation.finalNote.description":
@@ -194,11 +194,11 @@ export const toolCatalogMessages = {
   "toolCatalog.getProjectStatus.operatorDetails.description":
     "Если true, в team возвращается развёрнутый список операторов. По умолчанию false.",
   "toolCatalog.manageSentMessage.description":
-    "Управление отправленным сообщением по message_id: редактировать текст, удалить или повторить отправку при сбое. Если пользователь дал message_id, используйте его напрямую без поиска по тексту. Иначе возьмите его из message_ids результата отправки или read_conversation_thread. Требует явного confirm: true.",
+    "Управление отправленным сообщением по message_id: редактировать текст или удалить сообщение. Если пользователь дал message_id, используйте его напрямую без поиска по тексту. Иначе возьмите его из message_ids результата отправки или read_conversation_thread. Требует явного confirm: true.",
   "toolCatalog.manageSentMessage.messageId.description":
     "ID сообщения, полученный из send_reply_to_client или read_conversation_thread.",
   "toolCatalog.manageSentMessage.action.description":
-    "Действие: 'update' (редактировать текст), 'delete' (удалить), 'resend' (повторить отправку).",
+    "Действие: 'update' (редактировать текст), 'delete' (удалить).",
   "toolCatalog.manageSentMessage.text.description":
     "Новый текст сообщения (обязателен для action='update').",
   "toolCatalog.manageSentMessage.confirm.description":
@@ -242,7 +242,7 @@ export const toolCatalogMessages = {
   "toolCatalog.configureProjectWebhook.webhookUrl.description":
     "URL для получения входящих вебхуков. Пустая строка удаляет текущий URL.",
   "toolCatalog.configureProjectWebhook.activeEvents.description":
-    "Список событий для активации. Отсутствие или пустой список отключает все события.",
+    "Список событий для активации. У обычного и пакетного удаления сообщений может быть общий флаг. Отсутствие или пустой список отключает все события.",
   "toolCatalog.configureProjectWebhook.confirm.description":
     "Явное подтверждение изменения настроек вебхука проекта.",
   "toolCatalog.findConversations.title": "Поиск диалогов",

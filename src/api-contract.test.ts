@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   decodeCustomFields,
   decodeDialogPage,
+  decodeDialogSessions,
   decodeMessagePage,
   decodeSendMessage,
   decodeTemplateList,
@@ -24,6 +25,26 @@ describe("Public API compatibility boundary", () => {
     expect(result.items[0]?.status).toBeUndefined();
     expect(result.items[0]?.newApiField).toBe("preserved");
     expect(result).toMatchObject({ futurePageField: 42 });
+  });
+
+  it("accepts unassigned sessions with nullable dates and ratings", () => {
+    const session = {
+      sessionId: "s",
+      isOpen: true,
+      operator: null,
+      categoryId: null,
+      channelId: null,
+      rate: null,
+      openedAt: null,
+      closedAt: null,
+    };
+    expect(decodeDialogSessions({ items: [session] }).items[0]).toMatchObject({
+      sessionId: "s",
+      isOpen: true,
+      operator: null,
+      rate: null,
+    });
+    expect(() => decodeDialogSessions({ items: [{ ...session, sessionId: null }] })).toThrow();
   });
 
   it("rejects missing message IDs before a tool reads them", () => {

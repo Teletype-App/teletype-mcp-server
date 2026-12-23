@@ -81,7 +81,7 @@ TELETYPE_API_TOKEN=ваш-токен npx -y teletype-mcp-server doctor --stdio
 - `send_reply_to_client`: ответ в диалог, создание нового диалога через `/channel/send-message` (с поддержкой `auto_close: true`) или создание диалога без сообщения через `/dialog/create` (`create_dialog_only: true`).
 - `create_dialog_by_phone`: создать или найти диалог по телефону без отправки сообщения. Открытый диалог может перейти владельцу проекта. Требует `confirm: true`, поддерживает `dry_run`.
 - `send_whatsapp_template`: отправка одобренного WABA-шаблона в существующий диалог WhatsApp Edna вне 24-часового окна. ID берётся из импортированных WABA-шаблонов проекта, а не из списка быстрых ответов.
-- `manage_sent_message`: редактирование текста, удаление или повторная отправка сообщения оператора.
+- `manage_sent_message`: редактирование текста или удаление сообщения оператора.
 - `annotate_client_record`: обновление данных клиента (`name`, `phone`, `email`, `additional_payload`, `force_additional_payload`), тегов, заметок, удаление заметок (`delete_note_id`), кастомных полей и категории диалога.
 - `resolve_conversation`: закрытие диалога, назначение оператора (или автораспределение `assign_operator: "auto"`), сохранение диалога открытым (`close: false`), пометка открытого обращения отвеченным (`mark_answered: true`) или неотвеченным (`mark_unanswered: true`).
 - `list_workspace_metadata`: каналы (с фильтрацией `channel_type`, `only_active`), теги, категории, шаблоны, папки шаблонов (`template_directories`), группы операторов и операторы.

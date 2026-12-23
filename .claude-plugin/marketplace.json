@@ -10,7 +10,7 @@
       "name": "teletype",
       "source": "./plugin",
       "description": "Teletype MCP server with the teletype-support skill and support slash commands for Claude Code",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "author": {
         "name": "Teletype-App"
       },

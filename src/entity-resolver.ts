@@ -190,7 +190,7 @@ export function isChannelActive(c: ChannelItem): boolean {
 }
 
 export function categoryDisplayName(c: CategoryItem): string {
-  return c.name || c.title || c.id;
+  return c.category || c.name || c.title || c.id;
 }
 
 export function apiDate(value: string | ApiDate | undefined): string | undefined {

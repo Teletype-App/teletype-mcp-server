@@ -94,6 +94,7 @@ type HttpMethod = "GET" | "POST";
 
 interface RequestOptions<T> {
   method?: HttpMethod;
+  sideEffect?: boolean;
   query?: Record<string, string | number | boolean | string[] | undefined | null>;
   body?: Record<string, unknown>;
   bodyType?: "form" | "json";
@@ -236,7 +237,9 @@ export async function teletypeRequest<T = unknown>(
     }
   }
 
-  const maxRetries = method === "GET" ? 2 : 0;
+  // Two Public API actions (mark seen and delete note) use GET but still write.
+  const readOnly = method === "GET" && !options.sideEffect;
+  const maxRetries = readOnly ? 2 : 0;
   for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
     let response: Response;
     let sent = false;
@@ -252,7 +255,7 @@ export async function teletypeRequest<T = unknown>(
     } catch (e: unknown) {
       if (resolveRequestSignal()?.aborted) {
         throw new TeletypeApiError(
-          sent && method === "POST"
+          sent && !readOnly
             ? t("api.teletypeRequest.requestWasCancelledWriteBegan")
             : t("api.waitOrAbort.requestCancelled"),
           false,
@@ -260,7 +263,7 @@ export async function teletypeRequest<T = unknown>(
       }
       // A dropped connection is worth one more attempt on reads. Writes never retry:
       // the request may already have taken effect on the server.
-      if (method === "GET" && attempt < maxRetries) {
+      if (attempt < maxRetries) {
         await sleep(transientBackoffMs(undefined, attempt), undefined, {
           signal: resolveRequestSignal(),
         });
@@ -268,10 +271,10 @@ export async function teletypeRequest<T = unknown>(
       }
       const msg = e instanceof Error ? e.message : t("api.teletypeRequest.unknownNetworkError");
       throw new TeletypeApiError(
-        method === "GET"
+        readOnly
           ? t("api.teletypeRequest.networkErrorWhenRequestingTeletype", { path: path, msg: msg })
           : t("api.teletypeRequest.communicationTeletypeWasInterruptedWhile", { path: path }),
-        method === "GET",
+        readOnly,
       );
     }
 
@@ -381,6 +384,16 @@ export async function teletypeRequest<T = unknown>(
   }
 
   throw new TeletypeApiError(t("api.teletypeRequest.requestFailedRepeatedAttempts"), true);
+}
+
+export async function teletypeAction(
+  path: string,
+  options: { method: HttpMethod } & Pick<RequestOptions<unknown>, "body" | "bodyType">,
+): Promise<void> {
+  const result = await teletypeRequest(path, { ...options, sideEffect: true });
+  if (result !== true) {
+    throw new TeletypeApiError(t("api.actionNotConfirmed", { path }));
+  }
 }
 
 const MIME_BY_EXT: Record<string, string> = {

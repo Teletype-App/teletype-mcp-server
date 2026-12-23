@@ -275,6 +275,9 @@ export function presentToolResult(
       const detailed = wantsDetailed(args);
       lines.push(link(t("presentation.readConversationThread.conversation"), data.link_to_dialog));
       lines.push(...fieldLines(data, ["status", "is_unanswered", "client", "messages_count"]));
+      if (args?.mark_seen) lines.push(...fieldLines(data, ["marked_seen"]));
+      if (args?.include_sessions) lines.push(...fieldLines(data, ["sessions"]));
+      if (args?.session_id) lines.push(...fieldLines(data, ["session_details"]));
       const messages = list(data.messages);
       for (const item of messages.slice(-20)) {
         const message = object(item);
@@ -362,13 +365,24 @@ export function presentToolResult(
       break;
     }
     case "list_workspace_metadata":
+      lines.push(...fieldLines(data, ["group"]));
       for (const [key, value] of Object.entries(data)) {
         if (!Array.isArray(value)) continue;
         lines.push(`${key}: ${value.length}`);
         for (const item of value.slice(0, 20)) {
           const entry = object(item);
           const label = text(entry.name || entry.title || entry.label || entry.id) || preview(item);
-          const details = fieldLines(entry, ["id", "type", "active", "status"]);
+          const details = fieldLines(entry, [
+            "id",
+            "type",
+            "active",
+            "status",
+            "content_name",
+            "parts_count",
+            "sort_order",
+            "supports_complex_messages",
+            "supports_slideshow_messages",
+          ]);
           lines.push(`- ${label}${details.length ? ` · ${details.join(" · ")}` : ""}`);
         }
         if (value.length > 20)

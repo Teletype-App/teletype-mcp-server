@@ -1,5 +1,10 @@
 import { t } from "./i18n.js";
-import { TeletypeApiError, teletypeRequest, teletypeUploadRequest } from "./teletype-api.js";
+import {
+  TeletypeApiError,
+  teletypeAction,
+  teletypeRequest,
+  teletypeUploadRequest,
+} from "./teletype-api.js";
 import {
   resolveTagIds,
   resolveChannel,
@@ -19,7 +24,6 @@ import {
   decodeSendMessage,
   decodeTemplateList,
   decodeCreatedNote,
-  decodeResendResult,
 } from "./api-contract.js";
 
 interface DryRunTarget {
@@ -128,6 +132,9 @@ async function resolveTemplateMessage(
         t("messaging.sendReplyToClient.listAvailableTemplatesListWorkspace"),
       ),
     };
+  }
+  if (tpl.content === 20 || tpl.content === 30 || tpl.complex?.parts.length) {
+    return { error: errorResult(t("messaging.sendReplyToClient.complexTemplateUnsupported")) };
   }
   let messageText = tpl.message || tpl.text || "";
   if (template_variables) {
@@ -383,7 +390,7 @@ export async function sendReplyToClient(
     let markedAnswered = false;
     if (mark_dialog_answered) {
       try {
-        await teletypeRequest(`/dialog/answered/${encodeURIComponent(recipient_dialog_id)}`, {
+        await teletypeAction(`/dialog/answered/${encodeURIComponent(recipient_dialog_id)}`, {
           method: "POST",
         });
         markedAnswered = true;
@@ -477,7 +484,7 @@ export async function manageSentMessage(
     );
   }
   const message_id = args.message_id as string | undefined;
-  const action = args.action as "update" | "delete" | "resend" | undefined;
+  const action = args.action;
   const text = args.text;
 
   if (!message_id) {
@@ -486,7 +493,7 @@ export async function manageSentMessage(
       t("messaging.manageSentMessage.messageIdHint"),
     );
   }
-  if (!action || !["update", "delete", "resend"].includes(action)) {
+  if (action !== "update" && action !== "delete") {
     return errorResult(
       t("messaging.manageSentMessage.actionParameterIsRequiredUpdate"),
       t("messaging.manageSentMessage.actionHint"),
@@ -502,7 +509,7 @@ export async function manageSentMessage(
 
   try {
     if (action === "update") {
-      await teletypeRequest(`/message/update/${encodeURIComponent(message_id)}`, {
+      await teletypeAction(`/message/update/${encodeURIComponent(message_id)}`, {
         method: "POST",
         body: { text: updatedText },
         bodyType: "form",
@@ -514,8 +521,8 @@ export async function manageSentMessage(
         status: "updated",
         hint: t("messaging.manageSentMessage.messageHasBeenSuccessfullyEdited"),
       });
-    } else if (action === "delete") {
-      await teletypeRequest(`/message/delete/${encodeURIComponent(message_id)}`, {
+    } else {
+      await teletypeAction(`/message/delete/${encodeURIComponent(message_id)}`, {
         method: "POST",
       });
       return jsonResult({
@@ -523,20 +530,6 @@ export async function manageSentMessage(
         action,
         status: "deleted",
         hint: t("messaging.manageSentMessage.messageWasSuccessfullyDeleted"),
-      });
-    } else {
-      const res = await teletypeRequest<{ result?: boolean }>(
-        `/message/resend/${encodeURIComponent(message_id)}`,
-        {
-          method: "POST",
-          decode: decodeResendResult,
-        },
-      );
-      return jsonResult({
-        message_id,
-        action,
-        status: res?.result ? "resent" : "resend_queued",
-        hint: t("messaging.manageSentMessage.messageResendingHasBeenInitiated"),
       });
     }
   } catch (e: unknown) {
@@ -752,7 +745,7 @@ export async function annotateClientRecord(
     ];
     const settled = await Promise.allSettled(
       operations.map(({ action, tagId }) =>
-        teletypeRequest(
+        teletypeAction(
           `/client/${action === "added" ? "add-tag" : "remove-tag"}/${encodeURIComponent(cid)}`,
           { method: "POST", body: { tag_id: tagId } },
         ),
@@ -799,7 +792,9 @@ export async function annotateClientRecord(
 
   if (delete_note_id) {
     try {
-      await teletypeRequest(`/client/delete-note/${encodeURIComponent(delete_note_id)}`);
+      await teletypeAction(`/client/delete-note/${encodeURIComponent(delete_note_id)}`, {
+        method: "GET",
+      });
       applied.note_deleted = true;
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : t("messaging.error");
@@ -879,7 +874,7 @@ export async function annotateClientRecord(
       );
     } else {
       try {
-        await teletypeRequest(`/dialog/set-category/${encodeURIComponent(dialog_id)}`, {
+        await teletypeAction(`/dialog/set-category/${encodeURIComponent(dialog_id)}`, {
           method: "POST",
           body: { category_appointed_id: r.id },
         });

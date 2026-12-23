@@ -78,7 +78,7 @@ The 17 tools are grouped into toolsets: `conversations`, `messaging`, `admin`, a
 - `send_reply_to_client`: reply to an existing conversation, start a new one via `/channel/send-message` (supports `auto_close: true`), or create a conversation without messages via `/dialog/create` (`create_dialog_only: true`).
 - `create_dialog_by_phone`: create or find a dialog by phone without sending a message. An existing open dialog may be assigned to the project owner. Requires `confirm: true` and supports `dry_run`.
 - `send_whatsapp_template`: send an approved WABA template to an existing WhatsApp Edna conversation outside the 24h window. The template ID comes from the project's imported WABA templates, not the quick-reply list.
-- `manage_sent_message`: edit text, delete, or resend an operator message.
+- `manage_sent_message`: edit or delete an operator message.
 - `annotate_client_record`: update customer identity (`name`, `phone`, `email`, `additional_payload`, `force_additional_payload`), tags, notes, delete notes (`delete_note_id`), custom fields, or dialog category.
 - `resolve_conversation`: close a conversation, reassign it to an operator (or auto-assign via `assign_operator: "auto"`), keep dialog open (`close: false`), or mark open dialogs as answered (`mark_answered: true`) or unanswered (`mark_unanswered: true`).
 - `list_workspace_metadata`: list channels (with `channel_type` and `only_active` filters), tags, categories, templates, template folders (`template_directories`), operator groups, and operators.

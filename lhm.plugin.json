@@ -163,7 +163,7 @@
           "page": {
             "type": "integer",
             "minimum": 1,
-            "description": "Results page number (default 1). Pages beyond the last one return an empty list."
+            "description": "API page number (default 1). Local filters can leave a page empty. Follow next_page_hint while has_more is true and keep the same limit."
           },
           "response_format": {
             "type": "string",
@@ -283,7 +283,7 @@
     {
       "name": "find_messages",
       "title": "Find messages",
-      "description": "List project messages, optionally filtered by conversation, client ID, channel, or message text. The query parameter searches message text, not message IDs. To edit, delete, or resend a known message_id, use manage_sent_message directly. Text matching runs only on the returned API page because the Public API has no full-text filter. Continue through pages while has_more is true before concluding that an older message is absent. Use this instead of find_conversations for text in historical messages.",
+      "description": "List project messages, optionally filtered by conversation, client ID, channel, or message text. The query parameter searches message text, not message IDs. To edit or delete a known message_id, use manage_sent_message directly. Text matching runs only on the returned API page because the Public API has no full-text filter. Continue through pages while has_more is true before concluding that an older message is absent. Use this instead of find_conversations for text in historical messages.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -446,7 +446,7 @@
           },
           "include_sessions": {
             "type": "boolean",
-            "description": "Include the conversation's session history (dates, operators, statuses, and categories). Default: false."
+            "description": "Include session dates, statuses, category IDs and the current conversation operator. Default is false."
           },
           "session_id": {
             "type": "string",
@@ -593,7 +593,7 @@
           },
           "template_name": {
             "type": "string",
-            "description": "The name of the template from the project library. List - list_workspace_metadata with resource='templates'."
+            "description": "Use a text template. Albums and slideshows cannot be sent by template. List - list_workspace_metadata with resource='templates'."
           },
           "template_variables": {
             "type": "object",
@@ -843,7 +843,7 @@
           },
           "assign_operator": {
             "type": "string",
-            "description": "Assign an operator to the conversation (ID, name, email of the operator, or 'auto' for automatic distribution)."
+            "description": "Assign an operator to the conversation (ID, name, email of the operator, or 'auto' to queue assignment). Check the conversation to confirm assignment."
           },
           "close": {
             "type": "boolean",
@@ -1003,7 +1003,7 @@
     {
       "name": "manage_sent_message",
       "title": "Manage sent message",
-      "description": "Manage a sent message in Teletype by its message_id: edit the text, delete it, or resend after failure. If the user supplied message_id, use it directly rather than searching message text. Otherwise take it from the send result's message_ids or read_conversation_thread. Requires an explicit confirm: true.",
+      "description": "Manage a sent message in Teletype by its message_id: edit its text or delete it. If the user supplied message_id, use it directly rather than searching message text. Otherwise take it from the send result's message_ids or read_conversation_thread. Requires an explicit confirm: true.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1013,8 +1013,8 @@
           },
           "action": {
             "type": "string",
-            "enum": ["update", "delete", "resend"],
-            "description": "Action: 'update' (edit text), 'delete' (delete), 'resend' (resend)."
+            "enum": ["update", "delete"],
+            "description": "Action: 'update' (edit text), 'delete' (delete)."
           },
           "text": {
             "type": "string",
@@ -1277,6 +1277,7 @@
                 "success send",
                 "message status change",
                 "message deleted",
+                "batch message deleted",
                 "new note",
                 "new dialog",
                 "open dialog",
@@ -1289,7 +1290,7 @@
                 "channel status updated"
               ]
             },
-            "description": "List of events to activate. A missing or empty list disables all events."
+            "description": "Events to activate. Message deletion and batch deletion may share one setting. A missing or empty list disables all events."
           },
           "confirm": {
             "type": "boolean",
@@ -1395,7 +1396,7 @@
       }
     }
   ],
-  "version": "0.1.2",
+  "version": "0.2.0",
   "cloudEndpoint": "https://mcp.teletype.app/mcp",
   "localizations": [
     {

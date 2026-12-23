@@ -43,9 +43,8 @@ export const messagingMessages = {
   "messaging.manageSentMessage.messageIdHint":
     "Возьмите message_id из поля message_ids ответа send_reply_to_client или из поля message_id сообщения в read_conversation_thread.",
   "messaging.manageSentMessage.actionParameterIsRequiredUpdate":
-    "Параметр action обязателен ('update', 'delete', 'resend').",
-  "messaging.manageSentMessage.actionHint":
-    "Передайте action со значением 'update', 'delete' или 'resend', например action: 'resend'.",
+    "Параметр action обязателен ('update', 'delete').",
+  "messaging.manageSentMessage.actionHint": "Передайте action со значением 'update' или 'delete'.",
   "messaging.manageSentMessage.updateActionYouMustSpecify":
     "Для действия 'update' необходимо указать новый текст в параметре text.",
   "messaging.manageSentMessage.updateTextHint":
@@ -53,8 +52,8 @@ export const messagingMessages = {
   "messaging.manageSentMessage.messageHasBeenSuccessfullyEdited":
     "Сообщение успешно отредактировано.",
   "messaging.manageSentMessage.messageWasSuccessfullyDeleted": "Сообщение успешно удалено.",
-  "messaging.manageSentMessage.messageResendingHasBeenInitiated":
-    "Повторная отправка сообщения инициирована.",
+  "messaging.sendReplyToClient.complexTemplateUnsupported":
+    "Отправка альбомов и слайд-шоу по шаблону недоступна через Public API. Выберите текстовый шаблон.",
   "messaging.error": "ошибка",
   "messaging.manageSentMessage.errorPerformingActionMessage": ({
     action,

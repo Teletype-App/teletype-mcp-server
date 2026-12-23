@@ -19,7 +19,6 @@ function fakeState(): FakeTeletypeState {
     updatedClients: {},
     updatedMessages: {},
     deletedMessages: [],
-    resentMessages: [],
     whatsappTemplatesSent: [],
     deletedNotes: [],
     createdDialogs: [],

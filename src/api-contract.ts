@@ -13,12 +13,15 @@ const optionalDate = dateSchema.optional().catch(undefined);
 
 const tagSchema = idItemSchema.extend({
   tag: z.string(),
+  sortOrder: z.number().nullable().optional(),
   color: optionalString,
   description: optionalString,
 });
 const channelSchema = idItemSchema.extend({
   name: optionalString,
   channelType: optionalString,
+  supportsComplexMessages: optionalBoolean,
+  supportsSlideshowMessages: optionalBoolean,
   type: optionalString,
   active: optionalBoolean,
   isActive: optionalBoolean,
@@ -50,7 +53,11 @@ const operatorSchema = idItemSchema.extend({
   last_name: optionalString,
   status: optionalNumber,
 });
-const categorySchema = idItemSchema.extend({ name: optionalString, title: optionalString });
+const categorySchema = idItemSchema.extend({
+  category: optionalString,
+  name: optionalString,
+  title: optionalString,
+});
 const dialogSchema = idItemSchema.extend({
   lastSessionId: optionalString,
   appealExternalId: z.union([z.string(), z.number()]).optional().catch(undefined),
@@ -127,6 +134,9 @@ const templateSchema = z.looseObject({
   message: z.string().optional(),
   forChannel: z.string().nullable().optional(),
   typeName: z.string().optional(),
+  content: optionalNumber,
+  contentName: optionalString,
+  complex: z.looseObject({ parts: z.array(z.unknown()) }).nullish(),
 });
 const templateDirectorySchema = z.looseObject({
   name: z.string().optional(),
@@ -148,8 +158,15 @@ const createdDialogSchema = z.looseObject({
 const groupViewSchema = z.looseObject({
   id: z.string().min(1),
   name: z.string().optional(),
-  description: z.string().optional(),
-  color: z.string().optional(),
+  description: z.string().nullish(),
+  color: z.string().nullish(),
+  directoryIds: z.array(z.string()).optional(),
+  tagIds: z.array(z.string()).optional(),
+  tagsAccessMode: optionalNumber,
+  tagsAccessModeName: optionalString,
+  appealCategoryIds: z.array(z.string()).optional(),
+  appealCategoriesAccessMode: optionalNumber,
+  appealCategoriesAccessModeName: optionalString,
   operatorIds: z.array(z.string()).optional(),
   supervisorIds: z.array(z.string()).optional(),
   channels: z
@@ -168,16 +185,15 @@ const noteSchema = z.looseObject({
   createdAt: z.string().optional(),
   operator: z.looseObject({ name: z.string().optional() }).optional(),
 });
-const sessionSchema = idItemSchema.extend({
-  operator: z.looseObject({ id: z.string().optional(), name: z.string().optional() }).optional(),
-  status: z.number().optional(),
-  statusName: z.string().optional(),
-  createdAt: z.string().optional(),
-  updatedAt: z.string().optional(),
-  appealCategory: z
-    .looseObject({ id: z.string().optional(), name: z.string().optional() })
-    .optional(),
-  rate: z.number().optional(),
+const sessionSchema = z.looseObject({
+  sessionId: z.string().min(1),
+  operator: z.looseObject({ id: optionalString, name: optionalString }).nullish(),
+  isOpen: z.boolean(),
+  categoryId: optionalString,
+  channelId: optionalString,
+  openedAt: optionalDate,
+  closedAt: optionalDate,
+  rate: z.number().nullish(),
 });
 
 // Public API may add fields. Validate identifiers and consumed fields, then keep additions intact.
@@ -210,8 +226,20 @@ export const decodeCategoryList = (value: unknown): z.infer<typeof categorySchem
   z.array(categorySchema).parse(value);
 export const decodeDialogPage = (
   value: unknown,
-): { items: z.infer<typeof dialogSchema>[]; totalUnanswered?: number } =>
-  z.looseObject({ items: z.array(dialogSchema), totalUnanswered: optionalNumber }).parse(value);
+): {
+  items: z.infer<typeof dialogSchema>[];
+  totalUnanswered?: number;
+  totalPages?: number;
+  currentPage?: number;
+} =>
+  z
+    .looseObject({
+      items: z.array(dialogSchema),
+      totalUnanswered: optionalNumber,
+      totalPages: optionalNumber,
+      currentPage: optionalNumber,
+    })
+    .parse(value);
 export const decodeDialogDetails = (value: unknown): z.infer<typeof dialogDetailsSchema> =>
   dialogDetailsSchema.parse(value);
 export const decodeMessagePage = (value: unknown) =>
@@ -251,15 +279,13 @@ export const decodeClientNotes = (value: unknown): z.infer<typeof noteSchema>[] 
   z.array(noteSchema).parse(value);
 export const decodeClientDialog = (value: unknown): { id?: string } | null =>
   z.looseObject({ id: z.string().optional() }).nullable().parse(value);
-export const decodeDialogSessions = (value: unknown): { items?: z.infer<typeof sessionSchema>[] } =>
-  z.looseObject({ items: z.array(sessionSchema).optional() }).parse(value);
+export const decodeDialogSessions = (value: unknown): { items: z.infer<typeof sessionSchema>[] } =>
+  z.looseObject({ items: z.array(sessionSchema) }).parse(value);
 export const decodeSessionDetails = (value: unknown): Record<string, unknown> =>
-  z.looseObject({ id: z.string().optional() }).parse(value);
+  sessionSchema.parse(value);
 export const decodeGroupClients = (value: unknown): z.infer<typeof idItemSchema>[] =>
   z.array(idItemSchema).parse(value);
 export const decodeCreatedNote = (value: unknown): { id: string } => idItemSchema.parse(value);
-export const decodeResendResult = (value: unknown): { result?: boolean } =>
-  z.looseObject({ result: z.boolean().optional() }).parse(value);
 export const decodeProjectDetails = (value: unknown): { name?: string; domain?: string } =>
   z.looseObject({ name: z.string().optional(), domain: z.string().optional() }).parse(value);
 export const decodeProjectBalance = (

@@ -1,6 +1,8 @@
 import type { MessageValue } from "../types.js";
 
 export const apiMessages = {
+  "api.actionNotConfirmed": ({ path }: { path: MessageValue }) =>
+    `Teletype не подтвердил выполнение действия (${path}).`,
   "api.readApiEnvelope.duringFileUpload": " при загрузке файла",
   "api.readApiEnvelope.teletypeReturnedInvalidJSONHTTP": ({
     action,
